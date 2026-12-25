@@ -57,3 +57,17 @@ class Library(unittest.TestCase):
         with patch("builtins.input", return_value="n"), patch.object(cli, "restore") as run:
             self.assertEqual(cli.main(["restore", d["id"]]), 1)
             run.assert_not_called()
+
+    def test_folder_adapter(self):
+        from deskstate.adapters import adapter, explorer
+        d = sample()
+        w = d["windows"][0]
+        w.update(folder=r"C:\Windows")
+        with self.assertRaises(ValueError):
+            store.validate(d)
+        w["exe"] = str(explorer())
+        store.validate(d)
+        self.assertEqual(adapter(w).arguments(w), [str(explorer()), w["folder"]])
+        w["folder"] = r"\\server\folder"
+        with self.assertRaises(ValueError):
+            store.validate(d)

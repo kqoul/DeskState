@@ -33,7 +33,7 @@ def remove(d):
 
 def review(d):
     return "Imported workspace. Only continue if you trust every executable.\n\n" + "\n".join(
-        dict.fromkeys(w["exe"] for w in d["windows"]))
+        dict.fromkeys(w["exe"] + ("  →  " + w["folder"] if "folder" in w else "") for w in d["windows"]))
 
 
 def record(settings, d, rows):

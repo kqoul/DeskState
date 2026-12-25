@@ -3,6 +3,7 @@ import logging
 from time import monotonic, sleep
 
 from .store import validate
+from .adapters import adapter
 
 
 def matches(a, b):
@@ -38,11 +39,14 @@ def restore(d, backend, approved=False, progress=lambda *args: None, timeout=8):
     results = []
     for index, w in enumerate(d["windows"], 1):
         path = w["exe"].casefold()
+        app = adapter(w)
+        key = (path, w.get("folder", "").casefold())
         rect = target(w, d["monitors"], screens)
         progress(index - 1, w["exe"])
 
         def candidate():
-            options = [h for h, item in live.items() if h not in used and matches(w, item)]
+            options = [h for h, item in live.items() if h not in used and matches(w, item)
+                       and app.accepts(h, w)]
             return min(options, key=lambda h: (
                 live[h]["device"] != w["device"],
                 sum(abs(a-b) for a, b in zip(live[h]["rect"], rect))), default=None)
@@ -52,13 +56,13 @@ def restore(d, backend, approved=False, progress=lambda *args: None, timeout=8):
             if h is None:
                 live = backend.scan()
                 h = candidate()
-            if h is None and (path in attempted or any(
+            if h is None and (key in attempted or "folder" not in w and any(
                     item["exe"].casefold() == path for item in live.values())):
                 status = "Skipped · no additional matching window"
             else:
                 action = "Reused"
                 if h is None:
-                    attempted.add(path)
+                    attempted.add(key)
                     backend.launch(w)
                     action = "Launched"
                     deadline = monotonic() + timeout
@@ -77,4 +81,3 @@ def restore(d, backend, approved=False, progress=lambda *args: None, timeout=8):
         results.append([w["exe"], status])
         progress(index, status)
     return results
-

@@ -52,7 +52,16 @@ def validate(d):
         rectangle(m["work"])
     require(type(d["windows"]) is list and 1 <= len(d["windows"]) <= 512)
     for w in d["windows"]:
-        require(type(w) is dict and set(w) == {"exe", "class", "rect", "state", "device"})
+        require(type(w) is dict and set(w) - {"folder"} == {"exe", "class", "rect", "state", "device"})
+        if "folder" in w:
+            from .adapters import adapter
+            adapter(w)
+            folder = w["folder"]
+            label(folder, 1024)
+            f = PureWindowsPath(folder)
+            require(re.match(r"^[A-Za-z]:\\", folder) and str(f) == folder and
+                    not re.search(r'[:*?"<>|]', folder[2:]) and
+                    all(part == part.rstrip(" .") and not reserved(part) for part in f.parts[1:]))
         label(w["class"], 256)
         label(w["exe"], 1024)
         p = PureWindowsPath(w["exe"])
@@ -104,4 +113,3 @@ def save(d, root=None):
         atomic(path.with_suffix(".bak"), path.read_bytes())
     atomic(path, data)
     return path
-

@@ -68,3 +68,24 @@ class Interface(unittest.TestCase):
                 self.assertTrue(shot.save(f"docs/{mode}.png"))
 
 
+
+    def test_edit_and_restore(self):
+        from PySide6.QtTest import QTest
+        from PySide6.QtCore import Qt
+        editor = ui.Editor(self.window, sample())
+        editor.name.setText("Renamed")
+        editor.append_app(r"C:\Apps\Second.exe")
+        editor.items.item(0).setCheckState(Qt.CheckState.Unchecked)
+        editor.submit()
+        d = ui.store.read(next((self.root / "workspaces").glob("*.json")))
+        self.assertEqual(d["name"], "Renamed")
+        self.assertEqual(len(d["windows"]), 1)
+        self.assertEqual(d["windows"][0]["class"], "*")
+        with patch.object(ui, "restore", return_value=[["Second.exe", "Success"]]), patch.object(ui, "alert"):
+            self.window.run_restore(d)
+            for _ in range(100):
+                QTest.qWait(20)
+                if not self.window.job:
+                    break
+            self.assertIsNone(self.window.job)
+            self.assertEqual(self.window.history()[0]["name"], "Renamed")

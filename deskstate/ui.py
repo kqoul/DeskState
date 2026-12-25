@@ -83,15 +83,15 @@ class Editor(QDialog):
         self.symbol.setMaxLength(4)
         self.symbol.setFixedWidth(60)
         row(v, label("Icon"), self.symbol, button("Accent color", self.choose_color),
-            None, button("Add executable", self.add_app), button("Edit position", self.position))
+            None, button("Add folder", self.add_folder), button("Add executable", self.add_app), button("Edit position", self.position))
         self.preview = Preview(d, True)
         v.addWidget(self.preview)
         v.addWidget(label("Include windows", "heading"))
         self.items = QListWidget()
         for w in d["windows"]:
-            item = QListWidgetItem(f'{title(w)}   ·   {w["state"]}   ·   {w["rect"][2]} × {w["rect"][3]}     {w["exe"]}')
+            item = QListWidgetItem(f'{title(w)}   ·   {w["state"]}   ·   {w["rect"][2]} × {w["rect"][3]}     {w.get("folder", w["exe"])}')
             item.setCheckState(Qt.CheckState.Checked)
-            item.setToolTip(w["exe"])
+            item.setToolTip(w["exe"] + "\n" + w.get("folder", ""))
             if not d["imported"]:
                 item.setIcon(icon(w["exe"]))
             self.items.addItem(item)
@@ -104,15 +104,25 @@ class Editor(QDialog):
             self.d["color"] = color.name()
             self.preview.update()
 
+    def add_folder(self):
+        from .adapters import explorer
+        path = QFileDialog.getExistingDirectory(self, "Choose a local Explorer folder")
+        if path:
+            self.append_app(explorer(), folder=str(Path(path)))
+
     def add_app(self):
         path, _ = QFileDialog.getOpenFileName(self, "Choose application", "", "Programs (*.exe)")
         if not path:
             return
+        self.append_app(path)
+
+    def append_app(self, path, **options):
         m = self.d["monitors"][0]
         w = dict(exe=str(Path(path)), rect=m["work"].copy(), state="normal", device=m["device"])
-        w["class"] = "*"
+        w["class"] = "CabinetWClass" if options else "*"
+        w.update(options)
         self.d["windows"].append(w)
-        item = QListWidgetItem(title(w) + "    " + w["exe"])
+        item = QListWidgetItem(title(w) + "    " + w.get("folder", w["exe"]))
         item.setCheckState(Qt.CheckState.Checked)
         self.items.addItem(item)
         self.items.setCurrentItem(item)
@@ -146,7 +156,7 @@ class Editor(QDialog):
                         max(0, min(y+height, r[1]+r[3])-max(y, r[1])))
             m = max(self.d["monitors"], key=overlap)
             w.update(rect=r, device=m["device"], state=state.currentText())
-            self.items.item(index).setText(f'{title(w)}   ·   {w["state"]}   ·   {r[2]} × {r[3]}     {w["exe"]}')
+            self.items.item(index).setText(f'{title(w)}   ·   {w["state"]}   ·   {r[2]} × {r[3]}     {w.get("folder", w["exe"])}')
             self.preview.update()
 
     def submit(self):

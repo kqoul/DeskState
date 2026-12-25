@@ -21,3 +21,9 @@ Run the offscreen tests with DESKSTATE_SHOTS=1 to regenerate the two gallery ima
 Library gives imports a new identifier and forces review regardless of the trust flag in the source. Copies preserve that flag. The GUI and CLI both request approval again on each restore. Export only creates new files outside the data directory. Treat the current user account and internal storage as trusted. Never place downloaded files directly there.
 
 The editor changes a deep copy. Executables added manually use a wildcard window class and still require an exact executable match. The saved monitor follows the largest overlap with edited screen coordinates. Shortcuts pass only generated IDs. Tray, login and hotkey options are off by default.
+
+## Phase 5 · Adapters and distribution
+
+adapters.adapter selects the default executable-only strategy or a typed Explorer folder. Explorer checks the Shell window handle and folder before placement. Only the system Explorer path can receive a folder option. Folder parameters come from deliberate selection or a reviewed import. A new adapter needs validation, an argument list, reliable identity checks, user-visible review and tests. Avoid process argument scraping.
+
+The release workflow builds a windowed executable with PyInstaller after testing. See performance.md for measurements. The local Windows 11 run passed 16 automated tests, four isolated state transitions and a packaged GUI open/close check. CI and other Windows versions remain unverified.

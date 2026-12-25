@@ -57,8 +57,9 @@ def smoke():
             for state in ("normal", "maximized", "minimized", "normal"):
                 w.update(rect=[100, 100, 420, 320], state=state)
                 d = workspace("Fixture", native.displays(), [w])
+                start = time.perf_counter()
                 result = restore(d, Isolated)
-                print(state, result[0][1])
+                print(state, result[0][1], round(1000*(time.perf_counter()-start), 1), "ms")
                 assert result[0][1].startswith("Success")
         finally:
             if native.win32process.GetWindowThreadProcessId(h)[1] == pid:
@@ -67,5 +68,3 @@ def smoke():
 
 if __name__ == "__main__":
     fixture() if len(sys.argv) > 1 else smoke()
-
-

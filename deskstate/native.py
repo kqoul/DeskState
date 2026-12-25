@@ -102,7 +102,8 @@ def launch(w):
     path = w["exe"]
     if not Path(path).is_file():
         raise FileNotFoundError(path)
-    subprocess.Popen([path], executable=path, shell=False, cwd=str(Path(path).parent))
+    from .adapters import adapter
+    subprocess.Popen(adapter(w).arguments(w), executable=path, shell=False, cwd=str(Path(path).parent))
 
 
 def place(h, w, rect):
@@ -111,6 +112,9 @@ def place(h, w, rect):
     current = inspect_window(h, lambda pid: psutil.Process(pid).exe())
     if not current or not matches(w, current):
         raise RuntimeError("Window changed or is unavailable")
+    from .adapters import adapter
+    if not adapter(w).accepts(h, w):
+        raise RuntimeError("Folder changed before placement")
     gui.ShowWindow(h, c.SW_RESTORE)
     gui.SetWindowPos(h, 0, x, y, width, height, c.SWP_NOACTIVATE | c.SWP_NOZORDER)
     if w["state"] != "normal":
