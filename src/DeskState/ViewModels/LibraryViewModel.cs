@@ -8,7 +8,11 @@ namespace DeskState.ViewModels;
 
 public sealed partial class LibraryViewModel : ObservableObject
 {
-    const string Key = @"HKEY_CURRENT_USER\Software\DeskState\DeskState";
+    static readonly string Key = @"HKEY_CURRENT_USER\Software\DeskState\DeskState"
+#if DEBUG
+        + (Environment.GetEnvironmentVariable("DESKSTATE_TEST") == "1" ? @"\Tests" : "")
+#endif
+        ;
     public static string Read(string key, string fallback = "") =>
         Registry.GetValue(Key, key, fallback)?.ToString() ?? fallback;
     public static void Write(string key, string value) => Registry.SetValue(Key, key, value);
@@ -60,4 +64,3 @@ public sealed partial class LibraryViewModel : ObservableObject
         return $"{doc.Name}   ·   {Count("Success")} succeeded, {Count("Skipped")} skipped, {Count("Failed")} failed";
     }
 }
-

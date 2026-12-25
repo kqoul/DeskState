@@ -17,7 +17,7 @@ def fixture():
     h = gui.CreateWindow("STATIC", "Disposable", c.WS_OVERLAPPEDWINDOW | c.WS_VISIBLE,
                          40, 40, 360, 240, 0, 0, 0, None)
     print(os.getpid(), flush=True)
-    until = time.monotonic() + 10
+    until = time.monotonic() + (45 if len(sys.argv) > 2 else 10)
     while time.monotonic() < until and gui.IsWindow(h):
         gui.PumpWaitingMessages()
         time.sleep(.01)

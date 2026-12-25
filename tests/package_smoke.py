@@ -4,13 +4,18 @@ from pathlib import Path
 import subprocess
 import tempfile
 import time
+import zipfile
 
 import psutil
 import win32gui
 import win32process
 
 with tempfile.TemporaryDirectory() as root:
-    exe = Path("dist/DeskState.exe").resolve()
+    with zipfile.ZipFile("dist/DeskState-win-x64.zip") as archive:
+        archive.extractall(root)
+    exe = Path(root) / "DeskState" / "DeskState.exe"
+    for resource in ("Engine/Engine.exe", "MainWindow.xbf", "Views/Editor.xbf", "DeskState.pri"):
+        assert (exe.parent / resource).is_file(), resource
     proc = subprocess.Popen([str(exe)], env=dict(os.environ, LOCALAPPDATA=root))
     deadline = time.monotonic() + 45
     while proc.poll() is None and time.monotonic() < deadline:
@@ -25,7 +30,7 @@ with tempfile.TemporaryDirectory() as root:
 
         win32gui.EnumWindows(visit, None)
         if found:
-            time.sleep(.5)
+            time.sleep(2)
             if win32process.GetWindowThreadProcessId(found[0])[1] in pids:
                 win32gui.PostMessage(found[0], 0x10, 0, 0)
             assert proc.wait(timeout=15) == 0

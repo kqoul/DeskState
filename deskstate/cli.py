@@ -67,9 +67,8 @@ def main(args):
                 print(library.review(d))
                 if input("Allow this restore? [y/N] ").lower() != "y":
                     return 1
-            from PySide6.QtCore import QSettings
             rows = restore(d, native, approved=True, progress=lambda n, s: print(n, s))
-            library.record(QSettings("DeskState", "DeskState"), d, rows)
+            library.record(d, rows)
             return int(any(s.startswith("Failed") for _, s in rows))
         return 0
     except Exception as exc:

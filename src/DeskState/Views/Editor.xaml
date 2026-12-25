@@ -16,7 +16,7 @@
   <ContentControl x:Name="Entries" Grid.Row="3" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
   <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8">
    <Button Content="Save changes" x:Name="Save" Style="{StaticResource AccentButtonStyle}"/>
-   <Button Content="Restore" x:Name="Restore"/>
+   <Button Content="Restore" ToolTipService.ToolTip="Restore the saved layout" x:Name="Restore"/>
    <Button Content="Update from desktop" x:Name="Update"/>
   </StackPanel>
  </Grid>

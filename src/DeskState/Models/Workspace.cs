@@ -19,6 +19,12 @@ public sealed partial class Placement : ObservableObject
     [JsonIgnore] public string Monitor => Device.Split('\\').Last().Replace("DISPLAY", "Display ");
     [JsonIgnore] public string Summary => $"{Monitor}   ·   {Rect[2]} × {Rect[3]}   ·   {State}";
     [JsonIgnore] public bool Included { get; set; } = true;
+    private Microsoft.UI.Xaml.Media.ImageSource? icon;
+    [JsonIgnore] public Microsoft.UI.Xaml.Media.ImageSource? Image
+    {
+        get => icon;
+        set => SetProperty(ref icon, value);
+    }
     [JsonIgnore] public bool Trusted { get; set; }
     public override string ToString() => $"{Name}, {Caption}, {Summary}";
 }
@@ -57,4 +63,3 @@ public sealed record ActivityEntry(string Id, string Name, string Date, string[]
 
 public sealed record Reply(Workspace? Doc, Workspace[]? Docs, int Invalid, string[]? Titles,
                            string[][]? Rows, string? Error, int? Step, string? Text);
-

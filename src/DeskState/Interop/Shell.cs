@@ -24,7 +24,7 @@ internal sealed class Shell : IDisposable
     [DllImport("user32")] static extern bool UnregisterHotKey(nint h, int id);
     [DllImport("user32")] static extern nint CreatePopupMenu();
     [DllImport("user32")] static extern bool DestroyMenu(nint menu);
-    [DllImport("user32")] static extern bool AppendMenuW(nint menu, uint flags, nuint id, string text);
+    [DllImport("user32", CharSet=CharSet.Unicode, ExactSpelling=true)] static extern bool AppendMenuW(nint menu, uint flags, nuint id, string text);
     [DllImport("user32")] static extern bool GetCursorPos(out Point point);
     [DllImport("user32")] static extern bool SetForegroundWindow(nint h);
     [DllImport("user32")] static extern int TrackPopupMenu(nint menu,uint flags,int x,int y,int reserved,nint h,nint rect);

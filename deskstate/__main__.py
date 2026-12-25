@@ -12,8 +12,14 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] != "--workspace":
         from deskstate.cli import main as cli
         return cli(sys.argv[1:])
-    from deskstate.ui import main as gui
-    return gui()
+    import subprocess
+    from pathlib import Path
+    exe = Path(__file__).resolve().parents[1] / "dist" / "DeskState" / "DeskState.exe"
+    if not exe.exists():
+        print("Build the WinUI app with build.ps1 or launch DeskState.exe directly.", file=sys.stderr)
+        return 1
+    subprocess.Popen([str(exe), *sys.argv[1:]])
+    return 0
 
 
 if __name__ == "__main__":

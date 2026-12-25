@@ -6,7 +6,7 @@
     <Grid ColumnSpacing="10" Padding="4,6">
      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="28"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
      <CheckBox MinWidth="0" IsChecked="{Binding Included, Mode=TwoWay}" Click="Toggle" AutomationProperties.Name="{Binding Caption}"/>
-     <Grid Grid.Column="1"><FontIcon Glyph="&#xECAA;" FontSize="20"/><Image Width="28" Height="28" Loaded="LoadIcon" DataContextChanged="ChangeIcon"/></Grid>
+     <Grid Grid.Column="1"><FontIcon Glyph="&#xECAA;" FontSize="20"/><Image Width="28" Height="28" Source="{Binding Image, Mode=OneWay}"/></Grid>
      <StackPanel Grid.Column="2" Spacing="2">
       <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
       <TextBlock Text="{Binding Caption}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Caption}" Style="{StaticResource CaptionTextBlockStyle}"/>

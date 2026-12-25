@@ -1,10 +1,10 @@
+using System.Runtime.InteropServices.WindowsRuntime;
 using DeskState.Models;
 using DeskState.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
-using Windows.Storage;
-using Windows.Storage.FileProperties;
+using DeskState.Interop;
 
 namespace DeskState.Views;
 
@@ -17,6 +17,7 @@ public sealed partial class WindowList : UserControl
     {
         Document = d;
         InitializeComponent();
+        Items.ContainerContentChanging += Realize;
         Reload();
     }
 
@@ -38,21 +39,17 @@ public sealed partial class WindowList : UserControl
     void EditLoaded(object sender, RoutedEventArgs e) =>
         ((Button)sender).Visibility = ReviewOnly ? Visibility.Collapsed : Visibility.Visible;
 
-    void ChangeIcon(FrameworkElement sender, DataContextChangedEventArgs args) => LoadIcon(sender, null!);
-
-    async void LoadIcon(object sender, RoutedEventArgs e)
+    async void Realize(ListViewBase sender, ContainerContentChangingEventArgs e)
     {
-        var image = (Image)sender;
-        image.Source = null;
-        if (!image.IsLoaded || image.DataContext is not Placement { Trusted:true } w) return;
+        if (e.InRecycleQueue || e.Item is not Placement { Trusted:true, Image:null } w) return;
         try
         {
-            var file = await StorageFile.GetFileFromPathAsync(w.Exe);
-            using var icon = await file.GetThumbnailAsync(ThumbnailMode.SingleItem, 32, ThumbnailOptions.UseCurrentScale);
-            if (icon is null) return;
-            var bitmap = new BitmapImage();
-            await bitmap.SetSourceAsync(icon);
-            if (image.DataContext == w) image.Source = bitmap;
+            var data = await Task.Run(() => ShellIcon.Read(w.Exe));
+            if (data == null) return;
+            var bitmap = new WriteableBitmap(ShellIcon.Size, ShellIcon.Size);
+            using (var stream = bitmap.PixelBuffer.AsStream()) stream.Write(data);
+            bitmap.Invalidate();
+            w.Image = bitmap;
         }
         catch (Exception ex) { Journal.Error("LoadIcon", ex); }
     }
@@ -80,4 +77,3 @@ public sealed partial class WindowList : UserControl
         Reload();
     }
 }
-

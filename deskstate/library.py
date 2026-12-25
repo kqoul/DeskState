@@ -36,9 +36,14 @@ def review(d):
         dict.fromkeys(w["exe"] + ("  →  " + w["folder"] if "folder" in w else "") for w in d["windows"]))
 
 
-def record(settings, d, rows):
+def record(d, rows):
+    import winreg
     from datetime import datetime
     entry = dict(id=d["id"], name=d["name"], date=datetime.now().isoformat(), rows=rows)
-    history = json.loads(settings.value("history", "[]"))
-    settings.setValue("history", json.dumps([entry] + history[:49]))
-    settings.sync()
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, r"Software\DeskState\DeskState",
+                            access=winreg.KEY_READ | winreg.KEY_WRITE) as settings:
+        try:
+            history = json.loads(winreg.QueryValueEx(settings, "history")[0])
+        except (FileNotFoundError, json.JSONDecodeError):
+            history = []
+        winreg.SetValueEx(settings, "history", 0, winreg.REG_SZ, json.dumps([entry] + history[:49]))

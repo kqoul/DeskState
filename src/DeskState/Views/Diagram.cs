@@ -27,6 +27,11 @@ public sealed class Diagram : Canvas
         var resources = Application.Current.Resources;
         var accent = (Brush)resources["AccentFillColorDefaultBrush"];
         var line = (Brush)resources["TextFillColorSecondaryBrush"];
+        if (d.Color != "#3266DE" && !new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
+        {
+            var rgb = Convert.FromHexString(d.Color[1..]);
+            accent = new SolidColorBrush(Windows.UI.Color.FromArgb(255, rgb[0], rgb[1], rgb[2]));
+        }
         void Place(FrameworkElement element, int[] b, double pad)
         {
             SetLeft(element, (ActualWidth-width*k)/2 + (b[0]-x)*k + pad);
