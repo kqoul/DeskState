@@ -107,7 +107,17 @@ def launch(w):
 
 def place(h, w, rect):
     x, y, width, height = rect
+    from .restore import matches
+    current = inspect_window(h, lambda pid: psutil.Process(pid).exe())
+    if not current or not matches(w, current):
+        raise RuntimeError("Window changed or is unavailable")
     gui.ShowWindow(h, c.SW_RESTORE)
     gui.SetWindowPos(h, 0, x, y, width, height, c.SWP_NOACTIVATE | c.SWP_NOZORDER)
     if w["state"] != "normal":
         gui.ShowWindow(h, 3 if w["state"] == "maximized" else 6)
+
+    actual = inspect_window(h, lambda pid: psutil.Process(pid).exe())
+    if not actual or actual["state"] != w["state"]:
+        raise RuntimeError("Window did not accept its requested state")
+    if any(abs(a - b) > 16 for a, b in zip(rect, actual["rect"])):
+        raise RuntimeError("Window adjusted or rejected the requested bounds")

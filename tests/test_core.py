@@ -38,3 +38,37 @@ class Core(unittest.TestCase):
         restore(d, backend)
         backend.place.assert_called_once()
         backend.launch.assert_not_called()
+
+    def test_import_gate(self):
+        d = sample()
+        d["imported"] = True
+        with self.assertRaises(PermissionError):
+            restore(d, Mock())
+
+    def test_disconnected(self):
+        from deskstate.restore import target
+        d = sample()
+        self.assertEqual(target(d["windows"][0], d["monitors"],
+                                [dict(device="B", work=[-960, 0, 960, 520])]),
+                         [-955, 10, 320, 240])
+
+    def test_continue_and_skip(self):
+        d = sample()
+        w = d["windows"][0]
+        other = dict(w, exe=r"C:\Apps\Other.exe")
+        d["windows"] = [w, w, other, other]
+        backend = Mock()
+        backend.displays.return_value = d["monitors"]
+        backend.scan.return_value = {1: other, 2: other}
+        backend.launch.side_effect = FileNotFoundError()
+        rows = restore(d, backend)
+        self.assertEqual([s.split()[0] for _, s in rows],
+                         ["Failed", "Skipped", "Success", "Success"])
+        self.assertEqual([call.args[0] for call in backend.place.call_args_list], [1, 2])
+
+    def test_delayed_launch(self):
+        d = sample()
+        backend = Mock()
+        backend.displays.return_value = d["monitors"]
+        backend.scan.side_effect = [{}, {}, {3: d["windows"][0]}]
+        self.assertIn("Launched", restore(d, backend)[0][1])
