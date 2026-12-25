@@ -1,0 +1,23 @@
+<UserControl x:Class="DeskState.Views.Editor" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="using:DeskState.Views">
+ <Grid RowSpacing="14">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="2*" MaxHeight="260"/><RowDefinition Height="Auto"/><RowDefinition Height="3*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Grid ColumnSpacing="10">
+   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="72"/><ColumnDefinition Width="106"/></Grid.ColumnDefinitions>
+   <TextBox x:Name="TitleField" Header="Workspace name" MaxLength="100"/>
+   <TextBox x:Name="SymbolField" Grid.Column="1" Header="Symbol" MaxLength="4"/>
+   <TextBox x:Name="ColorField" Grid.Column="2" Header="Color" MaxLength="7"/>
+  </Grid>
+  <v:Diagram Grid.Row="1" x:Name="Preview" AutomationProperties.Name="Saved monitor layout"/>
+  <Grid Grid.Row="2"><TextBlock Text="Included windows" VerticalAlignment="Center" FontWeight="SemiBold"/>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+    <Button Content="Add app" x:Name="AddApp"/><Button Content="Add folder" x:Name="AddFolder"/>
+   </StackPanel>
+  </Grid>
+  <ContentControl x:Name="Entries" Grid.Row="3" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+  <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8">
+   <Button Content="Save changes" x:Name="Save" Style="{StaticResource AccentButtonStyle}"/>
+   <Button Content="Restore" x:Name="Restore"/>
+   <Button Content="Update from desktop" x:Name="Update"/>
+  </StackPanel>
+ </Grid>
+</UserControl>
