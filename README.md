@@ -1,4 +1,8 @@
 # DeskState
+# Disclamer
+in a world full of talented programmers, i should warn that this was 100% made by codex, this is just a passion project and i hope this can help someone out!!
+Made with luv by ihatekqoul and codex lmao <3
+
 
 DeskState saves and restores named Windows desktop layouts. It uses a native WinUI 3 interface with an on-demand local window management engine. The target is Windows 10 (1809 or later) and Windows 11 x64. This early, unsigned build was tested on Windows 11.
 
