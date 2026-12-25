@@ -1,12 +1,14 @@
-# Local measurements
+# WinUI performance observations
 
-These are individual development observations on Windows 11 x64 with Python 3.14.3 and PySide6 Essentials 6.12.1. They are not targets or guarantees.
+Local Windows 11 x64 release build with three synthetic layouts. The application was started twice. The table gives the time to detect a titled main window, then the process working set and CPU sample after settling on the specified page.
 
-| Source run with four sample cards | First event pass | Working set | CPU over roughly five seconds |
+| Page | Window detected | Working set | CPU over five seconds |
 | --- | ---: | ---: | ---: |
-| While packaging | 2305.9 ms | 94.0 MiB | 0.3% |
-| After packaging | 1776.8 ms | 154.9 MiB | 0.0% |
+| Workspaces | 660 ms | 139.0 MiB | 0.0% |
+| Details, three icons loaded | 501 ms | 154.7 MiB | 0.0% |
 
-Run `$env:QT_QPA_PLATFORM='windows'` and `python -m tests.benchmark` from the activated build environment. The timer includes module imports, temporary settings and fixture setup. It starts after the interpreter launches and excludes single-file extraction. The process event loop runs during sampling. CPU is relative to one logical processor and rounded. A zero reading is below measurement resolution. Memory includes shared pages and the test harness. Collect repeated cold and warm samples before drawing conclusions.
+These are observations from one machine. The stopwatch starts before launching DeskState.exe. The harness checks the window handle and title every 100 ms, so this is not a measure of full readiness. The second run navigates to Details after startup. Working set includes shared pages. CPU is the process CPU time delta divided by five seconds, relative to one logical core. Zero means no measurable change during this short interval. The temporary worker has exited by sampling time, so these figures exclude peak launch and restore memory.
 
-One private-desktop run of `python -m tests.native_smoke` reused a disposable native window. The four restore calls took 26.8 ms normal, 74.2 ms maximized, 127.4 ms minimized and 73.0 ms back to normal. These include enumeration and verification and exclude application startup. A test backend limits discovery to the fixture process. These figures do not measure large desktops or launching third-party programs.
+For a similar run use PowerShell 7 with the packaged build and run `./tests/measure.ps1` followed by `./tests/measure.ps1 -Details` on an isolated test account.
+
+A separate private-desktop run of `python -m tests.native_smoke` measured 31.6 ms for normal placement, 73.9 ms maximized, 125.1 ms minimized and 72.9 ms back to normal. These times include discovery and placement verification for one disposable window. They exclude process startup, GUI work and opening third-party applications.

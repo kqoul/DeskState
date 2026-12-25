@@ -1,29 +1,32 @@
-# How DeskState works
+# DeskState architecture
 
-## Phase 1 · Capture and storage
+## Native shell
 
-native.scan enumerates top-level HWNDs and caches executable lookups per process for one scan. Only the window class, executable, screen-space normal rectangle, display device and show state survive capture. The executable supplies the display name and icon on demand. Window handles stay in memory. store.save validates version 1, backs up the last valid JSON and replaces the file using a flushed temporary file in the same directory.
+The unpackaged x64 application in src/DeskState uses WinUI 3, C# and XAML. App creates one MainWindow. The title bar and NavigationView handle native window and keyboard behavior. System backdrop support is checked before requesting Mica. Standard controls supply focus visuals, accessible labels and system theme resources.
 
-The first engine consumes each matching handle once. The initial three unittest cases cover reuse, rejection of extra arguments and recovery of the previous revision. Native behavior requires Windows testing.
+- Models/Workspace.cs maps version 1 fields. JsonIgnore keeps capture titles, inclusion flags, presentation text and trust hints out of saved JSON.
+- ViewModels/LibraryViewModel.cs uses CommunityToolkit.Mvvm for observable state, filtering and sorting. It records up to 50 restore attempts in the existing per-user settings key. A last-restored time describes an attempt, including partial results.
+- MainWindow owns navigation, focus, messages and operation lifetime. WorkspaceActions handles file pickers, capture review and confirmations. Views/Editor edits a copy. Restore from details applies the saved version. Save changes first to apply edits.
+- Views/Diagram maps physical monitor rectangles into a common logical canvas, including negative offsets. It draws normal bounds with a separate outline per display. Minimized windows use a lighter fill. Views/WindowList resolves executable icons on demand for realized rows. Imported entries retain a generic icon to avoid resolving untrusted paths.
+- Interop contains the native Shell icon, hotkey, tray and shortcut boundaries. The Windows Shell provides icons. Handles and drawing surfaces are released after copying pixels. There is no browser control or Qt UI.
+- Services/Engine.cs launches a worker with redirected UTF-8 pipes for one operation. This keeps Python out of the idle process. Startup has the cost of a fresh process per operation. A failure returns to the native InfoBar. Structured UI diagnostics record operation, exception class, HRESULT and stack.
 
-## Phase 2 · Placement
+## Compatibility and worker contract
 
-The engine chooses an unused same-path, same-class window, preferring its original display and nearest geometry. It scales rectangles against monitor work areas and clamps relocated windows onto the replacement display. A first missing executable gets one launch attempt, followed by a bounded search. Extra missing windows are skipped to avoid duplicate launches. The backend rechecks identity before moving and verifies the resulting state and bounds. Per-item errors become summary rows.
+The migration retained the tested Python code for validation, atomic writes, window enumeration, matching, placement and Explorer folder identity. The independently installed CLI uses the same modules. No file migration is required.
 
-## Phase 3 · Qt
+The parent writes a JSON line with an operation and, where needed, a typed workspace, path and approval flag. The worker streams progress messages with step and text, then emits a final result or error. Titles travel only in a separate capture array. Cancellation writes another line. The worker checks the pipe before launching, while waiting and before moving windows. In-progress native calls can finish. Remaining items are marked skipped. A broken pipe signals cancellation.
 
-Main owns navigation and lifecycle. Job moves enumeration and restore waits onto a QThread. Only the GUI thread paints or changes widgets. Editor takes a draft, so Cancel leaves storage untouched. Preview fits the union of display rectangles into a viewport, maps normal bounds into it and paints from back to front. Inspect lists every window even if completely covered. Icons resolve locally via a bounded cache. Imported cards avoid looking up untrusted paths.
+The worker validates every document. Import always creates a fresh ID and sets imported. Edits refuse stale modification timestamps and preserve the previous import flag. Import approval lasts one restore. The internal directory is trusted. Export creates a new file outside that directory. The previous valid JSON revision is backed up before atomic replacement. Concurrent processes still have a race between checking and replacing a file.
 
-Run the offscreen tests with DESKSTATE_SHOTS=1 to regenerate the two gallery images using synthetic layouts. The separate native smoke test creates an invisible Win32 desktop and targets only its own disposable child.
+## Window management
 
-## Phase 4 · Management
+native.scan enumerates unowned visible windows and filters cloaked, hung, tool and shell windows. It caches process paths per scan. The saved normal rectangle uses physical screen coordinates. The engine accounts for work-area offsets and remaps positions proportionally after display changes. Manually added applications use a wildcard class and still require an executable match.
 
-Library gives imports a new identifier and forces review regardless of the trust flag in the source. Copies preserve that flag. The GUI and CLI both request approval again on each restore. Export only creates new files outside the data directory. Treat the current user account and internal storage as trusted. Never place downloaded files directly there.
+restore chooses unused windows by executable, class, display and distance. The backend rechecks identity before placement and verifies the result. One generic launch per executable is attempted with bounded waiting. The optional Explorer adapter accepts explicitly selected local folders and compares Shell window handles with folder paths. New adapters need a typed parameter schema, review text, identity checks and malformed-input tests.
 
-The editor changes a deep copy. Executables added manually use a wildcard window class and still require an exact executable match. The saved monitor follows the largest overlap with edited screen coordinates. Shortcuts pass only generated IDs. Tray, login and hotkey options are off by default.
+## Verification
 
-## Phase 5 · Adapters and distribution
+The Python suite exercises v1 persistence, geometry, matching, partial failure, import approval, stale edits, cancellation and title privacy. tests.native_smoke tests placement on a private desktop. tests.desktop_test starts a separate desktop, a disposable child and a PowerShell UI Automation client. It exercises the compiled debug UI and bundled worker. Only a single captured Static-class fixture is eligible for restore. Debug test settings are isolated under the Tests registry subkey. tests.package_smoke extracts the release archive, checks resources and opens and closes its executable.
 
-adapters.adapter selects the default executable-only strategy or a typed Explorer folder. Explorer checks the Shell window handle and folder before placement. Only the system Explorer path can receive a folder option. Folder parameters come from deliberate selection or a reviewed import. A new adapter needs validation, an argument list, reliable identity checks, user-visible review and tests. Avoid process argument scraping.
-
-The release workflow builds a windowed executable with PyInstaller after testing. See performance.md for measurements. The local Windows 11 run passed 16 automated tests, four isolated state transitions and a packaged GUI open/close check. CI and other Windows versions remain unverified.
+The distribution target explicitly copies XBF and PRI resources after publish. These files were present in normal build output but absent from the first publish. The release artifact must include the entire directory.
