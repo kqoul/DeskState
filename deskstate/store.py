@@ -93,7 +93,8 @@ def atomic(path, data):
         tmp.unlink(missing_ok=True)
 
 
-def save(d, root=ROOT):
+def save(d, root=None):
+    root = root or ROOT
     validate(d)
     path = root / "workspaces" / (d["id"] + ".json")
     data = json.dumps(d, ensure_ascii=False, indent=2).encode()
@@ -103,3 +104,4 @@ def save(d, root=ROOT):
         atomic(path.with_suffix(".bak"), path.read_bytes())
     atomic(path, data)
     return path
+

@@ -1,5 +1,11 @@
 import json
 import sys
+import ctypes as ct
+from ctypes.wintypes import MSG
+from copy import deepcopy
+from PySide6.QtWidgets import (QFileDialog, QSpinBox, QMenu, QCheckBox, QSystemTrayIcon,
+                               QColorDialog, QStyle, QDialogButtonBox)
+from . import library, integration
 from datetime import datetime
 from pathlib import Path
 
@@ -65,7 +71,7 @@ class Job(QThread):
 class Editor(QDialog):
     def __init__(self, parent, d):
         super().__init__(parent)
-        self.d = d
+        self.d = d = deepcopy(d)
         self.setWindowTitle("Workspace details")
         self.resize(720, 670)
         self.layout_box = v = QVBoxLayout(self)
@@ -73,6 +79,11 @@ class Editor(QDialog):
         self.name.setMaxLength(100)
         self.name.setPlaceholderText("Development, Gaming, School or Productivity")
         row(v, label("Workspace", "heading"), self.name)
+        self.symbol = QLineEdit(d["icon"])
+        self.symbol.setMaxLength(4)
+        self.symbol.setFixedWidth(60)
+        row(v, label("Icon"), self.symbol, button("Accent color", self.choose_color),
+            None, button("Add executable", self.add_app), button("Edit position", self.position))
         self.preview = Preview(d, True)
         v.addWidget(self.preview)
         v.addWidget(label("Include windows", "heading"))
@@ -87,8 +98,59 @@ class Editor(QDialog):
         v.addWidget(self.items)
         row(v, None, button("Cancel", self.reject), button("Save workspace", self.submit, "primary"))
 
+    def choose_color(self):
+        color = QColorDialog.getColor(QColor(self.d["color"]), self)
+        if color.isValid():
+            self.d["color"] = color.name()
+            self.preview.update()
+
+    def add_app(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Choose application", "", "Programs (*.exe)")
+        if not path:
+            return
+        m = self.d["monitors"][0]
+        w = dict(exe=str(Path(path)), rect=m["work"].copy(), state="normal", device=m["device"])
+        w["class"] = "*"
+        self.d["windows"].append(w)
+        item = QListWidgetItem(title(w) + "    " + w["exe"])
+        item.setCheckState(Qt.CheckState.Checked)
+        self.items.addItem(item)
+        self.items.setCurrentItem(item)
+        self.preview.update()
+
+    def position(self):
+        index = self.items.currentRow()
+        if index < 0:
+            return alert(self, "Select a window first.")
+        w = self.d["windows"][index]
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Window placement")
+        v = QVBoxLayout(dialog)
+        fields = []
+        for i, name in enumerate(["Screen X", "Screen Y", "Width", "Height"]):
+            field = QSpinBox()
+            field.setRange(-200000 if i < 2 else 1, 200000)
+            field.setValue(w["rect"][i])
+            row(v, label(name), None, field)
+            fields.append(field)
+        state = QComboBox()
+        state.addItems(["normal", "minimized", "maximized"])
+        state.setCurrentText(w["state"])
+        v.addWidget(state)
+        row(v, button("Cancel", dialog.reject), button("Apply", dialog.accept, "primary"))
+        if dialog.exec():
+            r = [f.value() for f in fields]
+            def overlap(m):
+                x, y, width, height = m["bounds"]
+                return (max(0, min(x+width, r[0]+r[2])-max(x, r[0])) *
+                        max(0, min(y+height, r[1]+r[3])-max(y, r[1])))
+            m = max(self.d["monitors"], key=overlap)
+            w.update(rect=r, device=m["device"], state=state.currentText())
+            self.items.item(index).setText(f'{title(w)}   ·   {w["state"]}   ·   {r[2]} × {r[3]}     {w["exe"]}')
+            self.preview.update()
+
     def submit(self):
-        d = dict(self.d, name=self.name.text().strip(), modified=store.now())
+        d = dict(self.d, icon=self.symbol.text().strip() or "▦", name=self.name.text().strip(), modified=store.now())
         d["windows"] = [w for i, w in enumerate(d["windows"])
                         if self.items.item(i).checkState() == Qt.CheckState.Checked]
         if not d["name"] or not d["windows"]:
@@ -108,6 +170,14 @@ class Main(QMainWindow):
         self.setMinimumSize(800, 550)
         self.settings = QSettings("DeskState", "DeskState")
         self.job = None
+        self.tray = QSystemTrayIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon), self)
+        self.setWindowIcon(self.tray.icon())
+        self.tray.activated.connect(lambda *_: self.reveal())
+        self.tray.setVisible(self.enabled("tray"))
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Search workspaces")
+        self.sort = QComboBox()
+        self.sort.addItems(["Last modified", "Name", "Window count"])
         self.page = "Overview"
         self.cols = 0
         root = QWidget()
@@ -136,6 +206,14 @@ class Main(QMainWindow):
         self.heading = label("", "title")
         self.capture_button = button("＋  Capture Current Desktop", self.capture, "primary")
         row(body, self.heading, None, self.capture_button)
+        self.filters = QWidget()
+        self.filters.setLayout(QHBoxLayout())
+        self.filters.layout().addWidget(self.search)
+        self.filters.layout().addWidget(self.sort)
+        self.filters.layout().addWidget(button("Import", self.import_file))
+        body.addWidget(self.filters)
+        self.search.textChanged.connect(self.refresh)
+        self.sort.currentIndexChanged.connect(self.refresh)
         body.addSpacing(12)
         self.area = QScrollArea()
         self.area.setWidgetResizable(True)
@@ -148,6 +226,8 @@ class Main(QMainWindow):
         QApplication.styleHints().colorSchemeChanged.connect(self.theme)
         self.theme()
         self.navigate("Overview")
+        if self.enabled("hotkey"):
+            self.toggle("hotkey", True)
 
     def theme(self, *_):
         mode = self.settings.value("theme", "System")
@@ -201,6 +281,7 @@ class Main(QMainWindow):
 
     def refresh(self):
         self.cols = self.columns()
+        self.filters.setVisible(self.page == "Workspaces")
         self.heading.setText(self.page)
         content = QWidget()
         layout = QVBoxLayout(content)
@@ -213,6 +294,12 @@ class Main(QMainWindow):
             choices.setCurrentText(self.settings.value("theme", "System"))
             choices.currentTextChanged.connect(self.change_theme)
             row(layout, label("Appearance", "heading"), None, choices)
+            for key, text in [("tray","Minimize to tray when closed"), ("hotkey","Show DeskState with Ctrl+Alt+D"),
+                              ("startup","Start with Windows")]:
+                check = QCheckBox(text)
+                check.setChecked(self.enabled(key))
+                check.clicked.connect(lambda value, k=key, c=check: c.setChecked(self.toggle(k, value)))
+                layout.addWidget(check)
         elif self.page == "Activity":
             for entry in self.history():
                 layout.addWidget(label(entry["date"][:16].replace("T"," ") + "    " + entry["name"], "heading"))
@@ -228,6 +315,13 @@ class Main(QMainWindow):
                 except Exception:
                     layout.addWidget(label("Could not load " + path.name + " · Check the backup."))
             docs.sort(key=lambda d: d["modified"], reverse=True)
+            self.update_menu(docs)
+            if self.page == "Workspaces":
+                docs = [d for d in docs if self.search.text().casefold() in d["name"].casefold()]
+                if self.sort.currentIndex() == 1:
+                    docs.sort(key=lambda d: d["name"].casefold())
+                elif self.sort.currentIndex() == 2:
+                    docs.sort(key=lambda d: -len(d["windows"]))
             if self.page == "Overview":
                 recent = list(dict.fromkeys(e["id"] for e in self.history()))
                 by_id = {d["id"]: d for d in docs}
@@ -267,7 +361,12 @@ class Main(QMainWindow):
         count = len({w["exe"].lower() for w in d["windows"]})
         date = datetime.fromisoformat(d["modified"]).astimezone().strftime("%b %d, %Y")
         layout.addWidget(label(f"{count} app{'' if count == 1 else 's'}  ·  {len(d['windows'])} window{'' if len(d['windows']) == 1 else 's'}  ·  {date}", "muted"))
-        row(layout, button("Inspect", lambda: self.edit(d)), None,
+        more = button("•••", lambda: None)
+        menu = QMenu(more)
+        for name in ("Update from desktop", "Duplicate", "Export", "Desktop shortcut", "Delete"):
+            menu.addAction(name, lambda checked=False, n=name: self.manage(n, d))
+        more.setMenu(menu)
+        row(layout, button("Inspect", lambda: self.edit(d)), more, None,
             button("Restore", lambda: self.run_restore(d), "primary"))
         return frame
 
@@ -316,15 +415,98 @@ class Main(QMainWindow):
             self.navigate("Overview")
 
     def run_restore(self, d):
+        if self.job:
+            return
+        if d["imported"]:
+            prompt = QMessageBox(self)
+            prompt.setTextFormat(Qt.TextFormat.PlainText)
+            prompt.setText(library.review(d))
+            prompt.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+            prompt.setDefaultButton(QMessageBox.StandardButton.No)
+            if prompt.exec() != QMessageBox.StandardButton.Yes:
+                return
         def summary(rows):
-            entry = dict(id=d["id"], name=d["name"], date=datetime.now().isoformat(), rows=rows)
-            self.settings.setValue("history", json.dumps([entry] + self.history()[:49]))
+            library.record(self.settings, d, rows)
             self.refresh()
             alert(self, "\n".join(Path(p).stem + "    " + s for p, s in rows))
-        self.start(lambda progress: restore(d, native, progress=progress), summary, len(d["windows"]))
+        self.start(lambda progress: restore(d, native, approved=True, progress=progress), summary, len(d["windows"]))
+
+    def manage(self, action, d):
+        try:
+            if action == "Delete":
+                if QMessageBox.question(self, "Delete workspace", "Delete this workspace and its backup?",
+                                        defaultButton=QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes:
+                    library.remove(d)
+            elif action == "Duplicate":
+                self.edit(dict(library.clone(d), name=d["name"][:93] + " copy"))
+            elif action == "Update from desktop":
+                self.start(lambda _: dict(native.capture(d["name"]), id=d["id"], color=d["color"],
+                                          icon=d["icon"]), self.edit)
+            elif action == "Export":
+                path, _ = QFileDialog.getSaveFileName(self, "Export to a new file", "", "JSON (*.json)")
+                if path:
+                    library.export(d, path)
+            elif action == "Desktop shortcut":
+                alert(self, integration.shortcut(d))
+            self.refresh()
+        except Exception as exc:
+            alert(self, exc)
+
+    def import_file(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Import workspace", "", "JSON (*.json)")
+        if path:
+            try:
+                self.edit(library.load_external(path))
+            except Exception as exc:
+                alert(self, exc)
+
+    def enabled(self, key):
+        return self.settings.value(key, False, type=bool)
+
+    def toggle(self, key, value):
+        try:
+            if key == "tray":
+                self.tray.setVisible(value)
+            if key == "hotkey":
+                integration.hotkey(int(self.winId()), value)
+            if key == "startup":
+                integration.shortcut(enabled=value)
+            self.settings.setValue(key, value)
+        except Exception as exc:
+            self.settings.setValue(key, False)
+            alert(self, exc)
+            return False
+        return value
+
+    def update_menu(self, docs):
+        old = self.tray.contextMenu()
+        menu = QMenu(self)
+        menu.addAction("Open DeskState", self.reveal)
+        for d in docs:
+            menu.addAction(d["name"], lambda checked=False, item=d: self.run_restore(item))
+        menu.addSeparator()
+        menu.addAction("Quit", lambda: None if self.job else QApplication.quit())
+        self.tray.setContextMenu(menu)
+        self.tray_menu = menu
+        if old:
+            old.deleteLater()
+
+    def reveal(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def nativeEvent(self, kind, message):
+        if MSG.from_address(int(message)).message == 0x0312:
+            self.reveal()
+            return True, 0
+        return super().nativeEvent(kind, message)
 
     def closeEvent(self, event):
         if self.job:
+            event.ignore()
+        elif self.tray.isVisible() and self.tray.isSystemTrayAvailable():
+            self.hide()
             event.ignore()
 
 
@@ -333,5 +515,10 @@ def main():
     app = QApplication(sys.argv)
     window = Main()
     window.show()
+    if len(sys.argv) == 3 and sys.argv[1] == "--workspace":
+        from .cli import lookup
+        try:
+            window.run_restore(lookup(sys.argv[2]))
+        except Exception as exc:
+            alert(window, exc)
     return app.exec()
-

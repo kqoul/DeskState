@@ -15,3 +15,9 @@ The engine chooses an unused same-path, same-class window, preferring its origin
 Main owns navigation and lifecycle. Job moves enumeration and restore waits onto a QThread. Only the GUI thread paints or changes widgets. Editor takes a draft, so Cancel leaves storage untouched. Preview fits the union of display rectangles into a viewport, maps normal bounds into it and paints from back to front. Inspect lists every window even if completely covered. Icons resolve locally via a bounded cache. Imported cards avoid looking up untrusted paths.
 
 Run the offscreen tests with DESKSTATE_SHOTS=1 to regenerate the two gallery images using synthetic layouts. The separate native smoke test creates an invisible Win32 desktop and targets only its own disposable child.
+
+## Phase 4 · Management
+
+Library gives imports a new identifier and forces review regardless of the trust flag in the source. Copies preserve that flag. The GUI and CLI both request approval again on each restore. Export only creates new files outside the data directory. Treat the current user account and internal storage as trusted. Never place downloaded files directly there.
+
+The editor changes a deep copy. Executables added manually use a wildcard window class and still require an exact executable match. The saved monitor follows the largest overlap with edited screen coordinates. Shortcuts pass only generated IDs. Tray, login and hotkey options are off by default.

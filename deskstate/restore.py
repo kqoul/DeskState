@@ -6,7 +6,7 @@ from .store import validate
 
 
 def matches(a, b):
-    return a["exe"].casefold() == b["exe"].casefold() and a["class"] == b["class"]
+    return a["exe"].casefold() == b["exe"].casefold() and a["class"] in ("*", b["class"])
 
 
 def target(w, saved, current):
@@ -77,3 +77,4 @@ def restore(d, backend, approved=False, progress=lambda *args: None, timeout=8):
         results.append([w["exe"], status])
         progress(index, status)
     return results
+
