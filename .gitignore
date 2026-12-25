@@ -13,3 +13,7 @@ dist/
 .idea/
 *.egg-info/
 .local/
+
+src/**/obj/
+src/**/bin/
+.vs/

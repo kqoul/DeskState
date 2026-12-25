@@ -29,7 +29,8 @@ def target(w, saved, current):
     return r
 
 
-def restore(d, backend, approved=False, progress=lambda *args: None, timeout=8):
+def restore(d, backend, approved=False, progress=lambda *args: None, timeout=8,
+            cancelled=lambda: False):
     validate(d)
     if d["imported"] and not approved:
         raise PermissionError("Review imported applications before restoring")
@@ -38,6 +39,9 @@ def restore(d, backend, approved=False, progress=lambda *args: None, timeout=8):
     used, attempted = set(), set()
     results = []
     for index, w in enumerate(d["windows"], 1):
+        if cancelled():
+            results.append([w["exe"], "Skipped · cancelled"])
+            continue
         path = w["exe"].casefold()
         app = adapter(w)
         key = (path, w.get("folder", "").casefold())
@@ -63,18 +67,26 @@ def restore(d, backend, approved=False, progress=lambda *args: None, timeout=8):
                 action = "Reused"
                 if h is None:
                     attempted.add(key)
+                    if cancelled():
+                        raise InterruptedError
                     backend.launch(w)
                     action = "Launched"
                     deadline = monotonic() + timeout
                     while h is None and monotonic() < deadline:
                         sleep(0.2)
+                        if cancelled():
+                            raise InterruptedError
                         live = backend.scan()
                         h = candidate()
                     if h is None:
                         raise TimeoutError("No matching window appeared")
                 used.add(h)
+                if cancelled():
+                    raise InterruptedError
                 backend.place(h, w, rect)
                 status = "Success · " + action
+        except InterruptedError:
+            status = "Skipped · cancelled"
         except Exception as exc:
             logging.warning("Restore item %d failed (%s)", index, type(exc).__name__)
             status = f"Failed · {type(exc).__name__} {exc}"
